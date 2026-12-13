@@ -1,0 +1,20 @@
+{
+  "school": {"name":"가상 독서별학교", "department":"교육정보부", "contact":"school@example.invalid", "privacy_officer":"교육정보부장"},
+  "app": {"name":"독서별 기록장", "purpose":"읽은 책과 감상을 기록하고 교사가 학생별로 피드백을 제공합니다.", "url":"https://books.example.invalid", "effective_date":"2026-12-01", "notice":"시행 전 앱 첫 화면에 변경 내용 게시", "login":"code"},
+  "audience":{"users":"초등 4학년", "regular_curriculum":true, "under_14":true, "scope":"한 학급"},
+  "data":{
+    "personal_data":true, "collected":["별명","책 제목","독서 감상","접속 IP"], "not_collected":["실명","학번","이메일"],
+    "storage_location":"가상 별DB 및 가상 구름호스트 로그", "server_country":"싱가포르", "foreign_server":true,
+    "retention_period":"2027년 2월 28일까지", "basis":"법정대리인의 해당 학년도 활동 동의",
+    "deletion_method":"보유 기간 만료 시 DB 기록과 백업, 접속 로그를 복구할 수 없도록 삭제합니다.",
+    "security":"학급별 참여 코드와 교사 전용 로그인을 사용합니다. DB는 담당 교사만 조회하며 키는 서버에 보관합니다.",
+    "rights":"학생은 자신의 글을 수정할 수 있습니다. 그 밖의 요청은 담당 부서에서 본인 확인 후 처리합니다.",
+    "transfer_basis":"법정대리인의 별도 동의"
+  },
+  "external_services":[
+    {"name":"가상 별DB","task":"독서 기록 저장","is_processor":true,"server_country":"싱가포르","overseas_transfer":true,"items":["별명","책 제목","독서 감상"],"recipient":"가상 별DB","contact":"db@example.invalid","transfer_time_method":"기록 저장 시 HTTPS 전송","retention_period":"2027년 2월 28일까지","refusal_method":"이전 전 미동의에 표시해 담임에게 제출","refusal_consequence":"온라인 저장이 제한되며 종이 독서장을 사용합니다."},
+    {"name":"가상 구름호스트","task":"웹 호스팅 및 접속 관리","is_processor":true,"server_country":"싱가포르","overseas_transfer":true,"items":["접속 IP"],"recipient":"가상 구름호스트","contact":"host@example.invalid","transfer_time_method":"접속 시 HTTPS 전송","retention_period":"2027년 2월 28일까지","refusal_method":"접속 전 미동의에 표시해 담임에게 제출","refusal_consequence":"웹 접속 대신 종이 독서장으로 참여합니다."}
+  ],
+  "third_party_provided":false, "third_parties":[], "ai":{"uses_api":false},
+  "school_review":{"guardian_consent":"첫 접속 전에 가정통신문을 회수하고 담임이 법정대리인의 서명을 확인합니다.","refusal_consequence":"온라인 기록장 사용이 제한됩니다.","alternative":"종이 독서장에 쓰고 같은 피드백을 받습니다.","checked_date":"2026-12-01","evidence":"접속 안내 화면, 교사용 설정, 가정통신문"}
+}

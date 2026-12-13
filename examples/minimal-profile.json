@@ -1,0 +1,8 @@
+{
+  "school":{"name":"가상 시간별학교","department":"수업지원부","contact":"timer@example.invalid","privacy_officer":"수업지원부장"},
+  "app":{"name":"수업 타이머","purpose":"모둠 활동의 남은 시간을 화면에 표시합니다.","url":"교실 PC의 로컬 파일 timer.html","effective_date":"2026-12-01","notice":"수업 전 교실 화면에 안내","login":"none"},
+  "audience":{"users":"초등 전 학년","regular_curriculum":true,"under_14":true},
+  "data":{"personal_data":false,"collected":[],"not_collected":["이름","학번","접속 기록"],"storage_location":"저장 없음","foreign_server":false,"security":"교사 PC에서 오프라인으로 실행하며 입력란과 외부 통신 기능이 없습니다."},
+  "external_services":[], "third_party_provided":false,"third_parties":[],"ai":{"uses_api":false},
+  "school_review":{"checked_date":"2026-12-01","evidence":"timer.html 전체 코드 및 실행 화면"}
+}
