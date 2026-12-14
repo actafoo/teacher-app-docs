@@ -10,7 +10,9 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 UNKNOWN = '[확인 필요]'
-LAYOUT = Path(__file__).resolve().parents[1] / 'assets' / 'layout.zip'
+ASSETS = Path(__file__).resolve().parents[1] / 'assets'
+LAYOUT = ASSETS / 'layout.zip'
+EDZIP_TEMPLATE = ASSETS / 'edzip_checklist_template.hwpx'
 for prefix, suffix in [('hp', 'paragraph'), ('hs', 'section'), ('hc', 'core'), ('hh', 'head')]:
     ET.register_namespace(prefix, 'http://www.hancom.co.kr/hwpml/2011/' + suffix)
 ET.register_namespace('opf', 'http://www.idpf.org/2007/opf/')
@@ -85,6 +87,23 @@ def kordoc_hwpx(md_path, out_path, kind):
         return res.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0
     except Exception:
         return False
+
+
+def edzip_checklist_hwpx(out_path, replacements, preview_text):
+    """공식 에듀집 '학습지원 소프트웨어 필수기준 체크리스트(공급자용)' HWPX 양식에 값을 채워 저장한다."""
+    with zipfile.ZipFile(EDZIP_TEMPLATE) as zin:
+        entries = {n: zin.read(n) for n in zin.namelist()}
+    sec_xml = entries['Contents/section0.xml'].decode('utf-8')
+    for key, val in replacements.items():
+        sec_xml = sec_xml.replace('{{' + key + '}}', html.escape(val, quote=False))
+    entries['Contents/section0.xml'] = sec_xml.encode('utf-8')
+    entries['Preview/PrvText.txt'] = preview_text.encode('utf-8')
+    with zipfile.ZipFile(out_path, 'w', zipfile.ZIP_DEFLATED) as zout:
+        zout.writestr('mimetype', b'application/hwp+zip', compress_type=zipfile.ZIP_STORED)
+        for name, body in entries.items():
+            if name == 'mimetype':
+                continue
+            zout.writestr(name, body)
 
 
 def xml(node):
@@ -310,25 +329,79 @@ background:#f2f7f6;color:#294442;font: .93rem/1.65 system-ui,sans-serif;overflow
             return '해당 없음: '+reason
         return ' / '.join(' · '.join(v for _,v in t[1:4]) for t in tables)
 
-    rows = [('항목', '확인할 내용', '증빙 위치')]
-    for label, body, ref in [
-        ('1-1 최소 수집', '수집 '+items+' / 미수집 '+excluded, '제3조'),
-        ('1-2 이용 목적', goal, '제1조'),
-        ('1-3 보유 기간', period if none else items+' · '+period, '제2조, 제3조'),
-        ('2-1 안전조치', access+' '+safety, '제6조'),
-        ('3-1 권리 행사', rights, '제7조'),
-        ('4-1 아동 보호', child, '제4조'),
-        ('5-1 담당 부서', officer, '제8조'),
-        ('5-2 제3자 제공', summary(third, '제3자 제공이 없습니다.'), refs['제3자 제공']),
-        ('5-3 위·수탁', summary(processors, '위탁 업무가 없습니다.')+' · '+services, refs['개인정보 처리 위탁'])
-    ]:
-        rows.append((label,body,'처리방침 '+ref))
-    check = ['# 에듀집 · 학교운영위원회 심의 체크리스트', app+' · '+intro,
-             '정규 교과 여부: '+get('regular_curriculum')+' · 만 14세 미만 포함: '+get('under_14'),
-             '확인일: '+kor_date(get('checked_date'))+' · 증빙 위치: privacy.html 및 '+get('evidence'),
-             '## 필수기준 5영역 9항목', rows,
+    provider = value(p.get('provider')) if p.get('provider') else school
+    app_url = get('url')
+    privacy_url = (app_url.rstrip('/') + '/privacy.html') if app_url.startswith(('http://', 'https://')) else 'privacy.html'
+    app_summary = f'{goal} ({get("grades")} 대상 · {access} · {services})'
+
+    def mark(status):
+        return ('☑' if status == 'pass' else '□',
+                '☑' if status == 'fail' else '□',
+                '☑' if status == 'na' else '□')
+
+    def brief(text, limit=48):
+        text = ' '.join(text.split())
+        return text if len(text) <= limit else text[:limit-1].rstrip() + '…'
+
+    item_specs = [
+        ('1-1', '개인정보가 최소한으로 수집되는가?',
+         'pass' if items != UNKNOWN else 'unknown',
+         f'개인정보 처리방침 제3조 ({"개인정보 미수집 명시" if none else "수집: "+brief(items,36)+" / 미수집: "+brief(excluded,28)})'),
+        ('1-2', '개인정보 수집·이용 목적이 기재되어 있는가?',
+         'pass' if goal != UNKNOWN else 'unknown',
+         f'개인정보 처리방침 제1조 ({brief(goal, 44)})'),
+        ('1-3', '개인정보 수집항목, 보유기간 등이 기재되어 있는가?',
+         'pass' if period != UNKNOWN and (none or items != UNKNOWN) else 'unknown',
+         f'개인정보 처리방침 제2조·제3조 ({brief(period if none else items+" · "+period, 48)})'),
+        ('2-1', '개인정보 안전성 확보에 필요한 조치 사항이 기재되어 있는가?',
+         'pass' if access != UNKNOWN and safety != UNKNOWN else 'unknown',
+         f'개인정보 처리방침 제6조 ({brief(safety, 48)})'),
+        ('3-1', '열람·정정·삭제·처리정지 절차가 안내되어 있는가?',
+         'pass' if contact != UNKNOWN and (none or get('rights') != UNKNOWN) else 'unknown',
+         f'개인정보 처리방침 제7조 ({brief(absent if none else "창구: "+contact+" · "+get("rights"), 52)})'),
+        ('4-1', '만 14세 미만 아동의 법정대리인 동의 절차가 마련되어 있는가?',
+         'na' if (none or p.get('under_14') is False) else ('pass' if child != UNKNOWN else 'unknown'),
+         f'개인정보 처리방침 제4조 ({brief(child, 52)})'),
+        ('5-1', '개인정보 보호책임자 관련 정보가 안내되어 있는가?',
+         'pass' if officer != UNKNOWN else 'unknown',
+         f'개인정보 처리방침 제8조 ({brief(officer, 48)})'),
+        ('5-2', '개인정보 제3자 제공에 관한 정보가 기재되어 있는가? (필요시)',
+         'na' if p.get('third_parties') == [] else ('pass' if third else 'unknown'),
+         f'개인정보 처리방침 {refs["제3자 제공"]} ({brief(summary(third, "제3자 제공 없음 명시"), 52)})'),
+        ('5-3', '개인정보 위·수탁관계에 관한 정보가 기재되어 있는가? (필요시)',
+         'na' if p.get('processors') == [] else ('pass' if processors else 'unknown'),
+         f'개인정보 처리방침 {refs["개인정보 처리 위탁"]} ({brief(summary(processors, "처리위탁 없음 명시"), 56)})'),
+    ]
+
+    edzip_repl = {
+        'APP_NAME': app,
+        'PROVIDER': provider,
+        'APP_URL': app_url,
+        'APP_SUMMARY': app_summary,
+        'PRIVACY_URL': f'{privacy_url} (증빙: {get("evidence")})',
+        'CHECKED_DATE': kor_date(get('checked_date')),
+        'CONTACT': contact,
+    }
+    rows = [('항목', '세부 내용', '충족', '미충족', '해당 없음', '증빙')]
+    for code, desc, status, evid in item_specs:
+        c_pass, c_fail, c_na = mark(status)
+        edzip_repl['PASS_' + code] = c_pass
+        edzip_repl['FAIL_' + code] = c_fail
+        edzip_repl['NA_' + code] = c_na
+        edzip_repl['EVID_' + code] = evid
+        rows.append((code, desc, c_pass, c_fail, c_na, evid))
+
+    check = ['# 학습지원 소프트웨어 필수기준 체크리스트(공급자용)',
+             '## □ 제품/서비스 개요',
+             [('제품/서비스명', app, '공급자', provider),
+              ('접속경로', app_url, '대상 · 정규 교과', f'{get("grades")} · 정규 교과 {get("regular_curriculum")}'),
+              ('주요 내용 및 기능·특장점', app_summary, '만 14세 미만 포함', get('under_14'))],
+             '## □ 개인정보보호 기준 충족여부', rows,
+             f'※ 개인정보처리방침 확인 방법 : {privacy_url} (증빙: {get("evidence")})',
              '국외 이전 별도 확인: '+('처리방침 제3조의4 및 동의서 ③' if foreign else '해당 없음(국외 이전 없음)'),
-             '## 학운위 심의 4단계',
+             '## □ 작성일 및 문의처',
+             [('작성일', kor_date(get('checked_date'))), ('문의처', contact)],
+             '## 참고 · 학운위 심의 4단계',
              '1단계(서식 1) 의견 수렴: 정규 교과에서 학생 개인정보(로그인·기록 저장 포함)를 처리하거나 교과 성취기준 학습콘텐츠를 제공하면 심의 대상임',
              '2단계(서식 2·3) 기준 확인 및 결재: 에듀집 자료와 실제 기능을 대조해 심의안을 결재받으며 미충족 항목은 사용 전 보완함',
              '3단계(서식 4) 안건 상정 및 심의: 회의 7일 전까지 공고·송부하며 개발 교사는 해당 안건 심의·의결에서 제척됨',
@@ -337,9 +410,13 @@ background:#f2f7f6;color:#294442;font: .93rem/1.65 system-ui,sans-serif;overflow
     engines_used = set()
     for stem, blocks in [('terms',terms), ('privacy',privacy), ('학부모_개인정보_동의서',consent), ('심의_체크리스트',check)]:
         md_path = out/(stem+'.md')
-        md_path.write_text(markdown(blocks), encoding='utf-8')
+        md_text = markdown(blocks)
+        md_path.write_text(md_text, encoding='utf-8')
         if stem in ('terms','privacy'):
             (out/(stem+'.html')).write_text(webpage(blocks), encoding='utf-8')
+        elif stem == '심의_체크리스트' and EDZIP_TEMPLATE.is_file():
+            edzip_checklist_hwpx(out/(stem+'.hwpx'), edzip_repl, md_text)
+            engines_used.add('edzip-template')
         else:
             hwpx_path = out/(stem+'.hwpx')
             used_kordoc = False

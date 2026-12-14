@@ -58,9 +58,8 @@ class Documents(unittest.TestCase):
                 for table in tables:
                     rows = table.findall('{*}tr')
                     self.assertEqual(len(rows),int(table.get('rowCnt')))
-                    if engine == 'builtin':
-                        for row in rows:
-                            self.assertEqual(len(row),int(table.get('colCnt')))
+                    for row in rows:
+                        self.assertLessEqual(len(row),int(table.get('colCnt')))
                 result[name] = ' '.join(section.itertext())
                 self.assertIn('법정대리인' if name.startswith('학') else '필수기준', result[name])
         for code in '1-1 1-2 1-3 2-1 3-1 4-1 5-1 5-2 5-3'.split():
@@ -140,4 +139,7 @@ class Documents(unittest.TestCase):
             self.skipTest('kordoc/npx 미설치 환경')
         docs = self.render(self.profile('sample'), engine='kordoc')
         self.assertIn('보호자 서명', docs[CONSENT+'.hwpx'])
-        self.assertIn('필수기준 5영역 9항목', docs[CHECK+'.hwpx'])
+        self.assertIn('학습지원 소프트웨어 필수기준 체크리스트(공급자용)', docs[CHECK+'.hwpx'])
+        self.assertIn('제품/서비스 개요', docs[CHECK+'.hwpx'])
+        self.assertIn('개인정보보호 기준 충족여부', docs[CHECK+'.hwpx'])
+        self.assertIn('☑', docs[CHECK+'.hwpx'])

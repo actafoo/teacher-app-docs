@@ -9,7 +9,7 @@ description: 교사가 만든 교육용 웹앱의 코드를 조사하고 이용�
 
 1. 프로젝트 코드를 먼저 정적으로 조사한다. 실제 입력란과 자동 수집 기록, 로그인·참여 코드, 브라우저 저장소, 서버 DB·백업·삭제 처리, 관리자 권한, 외부 호스팅·분석 도구·AI API로 보내는 값을 따라간다. 파일 경로와 확인한 사실을 짝지어 둔다. 운영 DB를 조회하거나 학생 자료, 인증키, 비밀번호를 프로필과 결과에 옮기지 않는다.
 2. [작성 기준](references/legal-rules.md)을 읽는다. 프로젝트의 `project-profile.json`이 있으면 기존 필드와 사용자 기록을 보존한다. 없으면 [독서 기록장](examples/sample-profile.json) 또는 [타이머](examples/minimal-profile.json)의 구조만 참고해 새로 만든다. 예시의 기관·일자·동의 절차를 복사하지 않는다. 서버 국가와 로그 보유 기간, 대체 활동, 학교 연락처처럼 코드로 알 수 없는 내용만 짧게 묻는다. 모르면 문자열은 `[확인 필요]`, 참거짓은 `null`로 남긴다. 미확인을 false나 빈 배열로 처리하지 않는다. 서로 다른 기록은 확인할 때까지 미확인으로 둔다.
-3. 스킬 폴더에서 아래 명령을 실행해 **반드시 `.hwpx` 한글 파일까지 함께 생성**한다. 기본 엔진(`--hwpx-engine auto`)은 [`kordoc`](https://github.com/chrisryugj/kordoc)(`npx -y kordoc generate`, 교육부 보고서 서식)으로 공문서 품질의 `.hwpx`를 만들고, Node.js가 없는 오프라인 환경에서만 내장 생성기로 자동 전환한다. 경로는 실제 프로젝트 위치로 바꾸고 교사가 고쳐 쓴 파일이 있으면 새 출력 폴더를 쓴다.
+3. 스킬 폴더에서 아래 명령을 실행해 **반드시 `.hwpx` 한글 파일까지 함께 생성**한다. `심의_체크리스트.hwpx`는 에듀집 공식 「학습지원 소프트웨어 필수기준 체크리스트(공급자용)」 양식(`assets/edzip_checklist_template.hwpx`)에 제품 개요·9항목 `☑/□` 체크·증빙·문의처를 그대로 채워 만들고, `학부모_개인정보_동의서.hwpx`는 [`kordoc`](https://github.com/chrisryugj/kordoc)(`npx -y kordoc generate`, 교육부 보고서 서식)으로 생성한다(오프라인 시 내장 생성기 자동 전환). 경로는 실제 프로젝트 위치로 바꾸고 교사가 고쳐 쓴 파일이 있으면 새 출력 폴더를 쓴다.
 
    ```sh
    python3 scripts/generate_docs.py --profile "/프로젝트/project-profile.json" --out "/프로젝트/서류초안"
