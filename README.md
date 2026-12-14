@@ -43,6 +43,8 @@ npx skills add actafoo/teacher-app-docs
 | 가정통신문 | `학부모_개인정보_동의서.hwpx` + `학부모_개인정보_동의서.md` |
 | 에듀집·학운위 | `심의_체크리스트.hwpx` + `심의_체크리스트.md` |
 
+- **교사 개인 에듀집 등록 시:** 생성된 `심의_체크리스트.hwpx`를 한글에서 확인 후 `체크리스트(제품명_만든이)_작성일자.pdf`로 저장해 [교사 개인 제출 양식(구글폼)](https://forms.gle/aCa4mjvgtmovEf1eA)으로 제출합니다(문의: KERIS 교수학습지원부 `053-714-0357`, `053-714-0308`).
+
 예시 결과물 미리보기: [독서 기록장(개인정보 수집 앱)](examples/sample-output/) · [오프라인 타이머(미수집 앱)](examples/minimal-output/)
 
 ---
