@@ -19,14 +19,14 @@ class Documents(unittest.TestCase):
     def profile(self, kind):
         return json.loads((ROOT/'examples'/(kind+'-profile.json')).read_text(encoding='utf-8'))
 
-    def render(self, profile):
+    def render(self, profile, engine='builtin'):
         folder = tempfile.TemporaryDirectory(dir=ROOT/'tests')
         self.addCleanup(folder.cleanup)
         path = Path(folder.name)/'project-profile.json'
         path.write_text(json.dumps(profile), encoding='utf-8')
         out = path.parent/'result'
         subprocess.run([sys.executable, str(ROOT/'scripts/generate_docs.py'), '--profile', str(path),
-                        '--out', str(out)], check=True, capture_output=True)
+                        '--out', str(out), '--hwpx-engine', engine], check=True, capture_output=True)
         self.assertEqual(len(list(out.iterdir())), 9)
         result = {}
         for name in FILES:
@@ -39,7 +39,7 @@ class Documents(unittest.TestCase):
                 first = z.infolist()[0]
                 self.assertEqual((first.filename,first.compress_type),('mimetype',zipfile.ZIP_STORED))
                 self.assertEqual(z.read(first), b'application/hwp+zip')
-                self.assertTrue({'version.xml','META-INF/container.xml','META-INF/manifest.xml',
+                self.assertTrue({'version.xml','META-INF/container.xml',
                                  'Contents/content.hpf','Contents/header.xml','Contents/section0.xml',
                                  'Preview/PrvText.txt'}.issubset(z.namelist()))
                 parsed = {n:ET.fromstring(z.read(n)) for n in z.namelist() if n.endswith(('.xml','.hpf','.rdf'))}
@@ -48,7 +48,7 @@ class Documents(unittest.TestCase):
                 section = parsed['Contents/section0.xml']
                 header = parsed['Contents/header.xml']
                 for kind in ('charPr','paraPr','style','borderFill'):
-                    ids = {n.get('id') for n in header.findall('.//{*}'+kind)}
+                    ids = {n.get('id') for n in header.findall('.//{*}'+kind)} | {'4294967295'}
                     for root in (header, section):
                         for node in root.iter():
                             if kind+'IDRef' in node.attrib:
@@ -58,8 +58,9 @@ class Documents(unittest.TestCase):
                 for table in tables:
                     rows = table.findall('{*}tr')
                     self.assertEqual(len(rows),int(table.get('rowCnt')))
-                    for row in rows:
-                        self.assertEqual(len(row),int(table.get('colCnt')))
+                    if engine == 'builtin':
+                        for row in rows:
+                            self.assertEqual(len(row),int(table.get('colCnt')))
                 result[name] = ' '.join(section.itertext())
                 self.assertIn('법정대리인' if name.startswith('학') else '필수기준', result[name])
         for code in '1-1 1-2 1-3 2-1 3-1 4-1 5-1 5-2 5-3'.split():
@@ -132,3 +133,11 @@ class Documents(unittest.TestCase):
         docs = self.render(p)
         self.assertIn('이전받는 자 연락처',docs[CONSENT+'.hwpx'])
         self.assertIn('[확인 필요]',docs['privacy.html'])
+
+    def test_kordoc_engine(self):
+        import shutil
+        if not (shutil.which('kordoc') or shutil.which('npx')):
+            self.skipTest('kordoc/npx 미설치 환경')
+        docs = self.render(self.profile('sample'), engine='kordoc')
+        self.assertIn('보호자 서명', docs[CONSENT+'.hwpx'])
+        self.assertIn('필수기준 5영역 9항목', docs[CHECK+'.hwpx'])

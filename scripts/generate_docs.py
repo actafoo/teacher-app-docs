@@ -3,6 +3,9 @@ import argparse
 import html
 import json
 from pathlib import Path
+import re
+import shutil
+import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -57,6 +60,33 @@ def markdown(blocks):
     return '\n\n'.join(parts) + '\n'
 
 
+def kor_date(text):
+    """YYYY-MM-DD 형식 날짜를 공문서 표기(YYYY. M. D.)로 바꾼다."""
+    m = re.fullmatch(r'(\d{4})-(\d{1,2})-(\d{1,2})', text.strip())
+    return f'{m.group(1)}. {int(m.group(2))}. {int(m.group(3))}.' if m else text
+
+
+def kordoc_hwpx(md_path, out_path, kind):
+    """kordoc CLI로 공문서 서식의 HWPX를 생성한다. 성공 시 True 반환."""
+    cmd_base = ['kordoc'] if shutil.which('kordoc') else (['npx', '-y', 'kordoc'] if shutil.which('npx') else None)
+    if not cmd_base:
+        return False
+    args = cmd_base + [
+        'generate', str(md_path),
+        '--preset', '보고서', '--agency', '교육부',
+        '--band-color', '#DFE6F7', '--band-text-color', '#000000',
+        '--font', 'gothic', '--pt', '10.5', '--line-spacing', '142',
+        '--no-end-mark', '--silent', '-o', str(out_path)
+    ]
+    if kind == '학부모_개인정보_동의서':
+        args.extend(['--h2-marker', 'none'])
+    try:
+        res = subprocess.run(args, capture_output=True, text=True, timeout=90)
+        return res.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0
+    except Exception:
+        return False
+
+
 def xml(node):
     return ET.tostring(node, encoding='utf-8', xml_declaration=True)
 
@@ -97,7 +127,7 @@ def hwpx(path, blocks):
         row_template = table[4]
         table.remove(row_template)
         cols = len(block[0])
-        widths = {2: [12700, 32660], 3: [10400, 23800, 11160]}[cols]
+        widths = {2: [12700, 32660], 3: [10400, 23800, 11160], 4: [9000, 13680, 9000, 13680]}[cols]
         table.attrib.update(id=str(1900000000+i), zOrder=str(i), rowCnt=str(len(block)), colCnt=str(cols))
         total = 0
         for y, row in enumerate(block):
@@ -149,7 +179,7 @@ def details(raw, fields):
                                   for key, label in fields] for item in raw]
 
 
-def generate(p, out):
+def generate(p, out, hwpx_engine='auto'):
     def get(key):
         return value(p.get(key))
 
@@ -250,32 +280,34 @@ background:#f2f7f6;color:#294442;font: .93rem/1.65 system-ui,sans-serif;overflow
 <span>개인정보 보호책임자 / 담당 부서 {html.escape(officer)}<br>학교 문의처 {html.escape(contact)}</span></footer>"""
     consent = ['# 가정통신문 · 학부모 개인정보 동의서', intro,
                f'학부모님께, 수업에서 {eul(app)} 사용하려 합니다. 활동 목적은 다음과 같습니다. ' + goal,
-               '학교 문의처 ' + contact, '## ① 개인정보 수집·이용 동의']
+               '학교 문의처: ' + contact, '## ① 개인정보 수집·이용 동의']
     choice = '□ 동의합니다     □ 동의하지 않습니다'
-    consent.append([('구분','내용'), ('목적', goal), ('수집 항목', items), ('미수집 항목', excluded),
+    collect_rows = [('구분','내용'), ('목적', goal), ('수집 항목', items), ('미수집 항목', excluded),
                     ('보유 기간', period), ('거부 권리 및 불이익', absent if none else '동의를 거부할 수 있습니다. '+get('refusal_consequence')),
-                    ('미동의 시 대체 참여', absent if none else get('alternative'))])
+                    ('미동의 시 대체 참여', absent if none else get('alternative'))]
     if not none:
-        consent.append(choice)
+        collect_rows.append(('동의 여부', choice))
+    consent.append(collect_rows)
     for heading, tables, reason in [('② 제3자 제공 동의', third, '제3자에게 제공하지 않습니다.'),
                                     ('③ 국외 이전 동의', foreign, '국외로 이전하지 않습니다.')]:
         consent.append('## '+heading)
         if not tables:
-            consent.append('해당 없음 — '+reason)
+            consent.append('해당 없음: '+reason)
         for table in tables:
-            consent.extend([table, '동의를 거부할 수 있습니다. '+choice])
+            consent.append(table + [('동의 여부', '동의를 거부할 수 있습니다. ' + choice)])
     consent.append('## ④ 만 14세 미만 법정대리인 동의')
     if none and not third and not foreign:
-        consent.append('해당 없음 — 이 앱의 개인정보 동의서와 서명은 받지 않습니다.')
+        consent.append('해당 없음: 이 앱의 개인정보 동의서와 서명은 받지 않습니다.')
     else:
         consent.extend([child, '만 14세 미만은 법정대리인이, 그 외에는 학생 본인이 선택한 내용을 확인하고 서명해 주세요.',
-                        '학생 성명 __________________   학반 ______학년 ______반',
-                        '보호자 성명 __________________   학생과의 관계 __________',
-                        '서명 __________________   날짜 ______년 ____월 ____일'])
+                        [('구분', '기입란', '구분', '기입란'),
+                         ('학생 성명', '', '학반', '학년     반'),
+                         ('보호자 성명', '', '학생과의 관계', ''),
+                         ('보호자 서명', '(서명)', '작성 날짜', '202  년   월   일')]])
 
     def summary(tables, reason):
         if not tables:
-            return '해당 없음 — '+reason
+            return '해당 없음: '+reason
         return ' / '.join(' · '.join(v for _,v in t[1:4]) for t in tables)
 
     rows = [('항목', '확인할 내용', '증빙 위치')]
@@ -292,23 +324,36 @@ background:#f2f7f6;color:#294442;font: .93rem/1.65 system-ui,sans-serif;overflow
     ]:
         rows.append((label,body,'처리방침 '+ref))
     check = ['# 에듀집 · 학교운영위원회 심의 체크리스트', app+' · '+intro,
-             '정규 교과 여부 '+get('regular_curriculum')+' · 만 14세 미만 포함 '+get('under_14'),
-             '확인일 '+get('checked_date')+' · 증빙 위치 privacy.html 및 '+get('evidence'),
+             '정규 교과 여부: '+get('regular_curriculum')+' · 만 14세 미만 포함: '+get('under_14'),
+             '확인일: '+kor_date(get('checked_date'))+' · 증빙 위치: privacy.html 및 '+get('evidence'),
              '## 필수기준 5영역 9항목', rows,
-             '국외 이전 별도 확인 · '+('처리방침 제3조의4 및 동의서 ③' if foreign else '해당 없음 — 국외 이전이 없습니다.'),
+             '국외 이전 별도 확인: '+('처리방침 제3조의4 및 동의서 ③' if foreign else '해당 없음(국외 이전 없음)'),
              '## 학운위 심의 4단계',
-             '1. 서식 1로 수요와 의견을 모읍니다. 정규 교과 수업에서 학생 개인정보(로그인·기록 저장 포함)를 처리하거나 교과 성취기준 학습콘텐츠를 제공하면 심의 대상입니다.',
-             '2. 서식 2로 에듀집 자료와 실제 기능을 대조하고 서식 3으로 심의안을 결재받습니다. 미충족 항목은 사용 전에 보완합니다.',
-             '3. 서식 4로 안건을 상정합니다. 회의 7일 전까지 공고·송부하고 개발 교사 제척 여부와 절차를 확인합니다.',
-             '4. 서식 6으로 결과를 학교장에게 이송하고 선정을 확정합니다. 학운위 심의와 개인정보 동의는 별도 절차입니다.']
+             '1단계(서식 1) 의견 수렴: 정규 교과에서 학생 개인정보(로그인·기록 저장 포함)를 처리하거나 교과 성취기준 학습콘텐츠를 제공하면 심의 대상임',
+             '2단계(서식 2·3) 기준 확인 및 결재: 에듀집 자료와 실제 기능을 대조해 심의안을 결재받으며 미충족 항목은 사용 전 보완함',
+             '3단계(서식 4) 안건 상정 및 심의: 회의 7일 전까지 공고·송부하며 개발 교사는 해당 안건 심의·의결에서 제척됨',
+             '4단계(서식 6) 선정 확정: 심의 결과를 학교장에게 이송해 확정하며 개인정보 동의는 심의와 별도로 진행함']
     out.mkdir(parents=True, exist_ok=True)
+    engines_used = set()
     for stem, blocks in [('terms',terms), ('privacy',privacy), ('학부모_개인정보_동의서',consent), ('심의_체크리스트',check)]:
-        (out/(stem+'.md')).write_text(markdown(blocks), encoding='utf-8')
+        md_path = out/(stem+'.md')
+        md_path.write_text(markdown(blocks), encoding='utf-8')
         if stem in ('terms','privacy'):
             (out/(stem+'.html')).write_text(webpage(blocks), encoding='utf-8')
         else:
-            hwpx(out/(stem+'.hwpx'), blocks)
+            hwpx_path = out/(stem+'.hwpx')
+            used_kordoc = False
+            if hwpx_engine in ('auto', 'kordoc'):
+                used_kordoc = kordoc_hwpx(md_path, hwpx_path, stem)
+                if hwpx_engine == 'kordoc' and not used_kordoc:
+                    raise RuntimeError('kordoc으로 HWPX를 생성하지 못했습니다. Node.js 20+와 kordoc(npx kordoc) 환경을 확인하세요.')
+            if used_kordoc:
+                engines_used.add('kordoc')
+            else:
+                hwpx(hwpx_path, blocks)
+                engines_used.add('builtin')
     (out/'footer_snippet.html').write_text(footer, encoding='utf-8')
+    return ', '.join(sorted(engines_used))
 
 
 def normalize(profile):
@@ -359,12 +404,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profile', required=True, type=Path)
     parser.add_argument('--out', type=Path, default=Path('generated-docs'))
+    parser.add_argument('--hwpx-engine', choices=['auto', 'kordoc', 'builtin'], default='auto',
+                        help='HWPX 생성 엔진 (기본 auto: kordoc 우선, 미설치 시 내장 생성기 사용)')
     args = parser.parse_args()
     profile = json.loads(args.profile.read_text(encoding='utf-8-sig'))
     if not isinstance(profile, dict):
         parser.error('프로필은 JSON 객체여야 합니다.')
-    generate(normalize(profile), args.out)
+    engine = generate(normalize(profile), args.out, hwpx_engine=args.hwpx_engine)
     print('초안 저장 위치', args.out.resolve())
+    print('HWPX 엔진', engine)
     for stem in ['terms', 'privacy', '학부모_개인정보_동의서', '심의_체크리스트']:
         file = args.out/(stem+'.md')
         print(file.name, UNKNOWN, file.read_text(encoding='utf-8').count(UNKNOWN))

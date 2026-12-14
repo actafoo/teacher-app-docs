@@ -29,7 +29,8 @@ npx skills add actafoo/teacher-app-docs
 > 이 앱에 맞는 푸터, 이용약관, 개인정보 처리방침, 학부모 동의서 한글파일(.hwpx), 심의 체크리스트 만들어 줘.
 
 - AI가 앱 코드를 먼저 읽고, 코드만으로는 알 수 없는 내용(대상 학년·보유기간·학교 연락처 등)만 짧게 물어본 뒤 9개 초안을 자동 생성합니다.
-- 완성된 `.hwpx` 파일은 **한컴오피스 한글**에서 열어 표와 서명란, `[확인 필요]` 표시만 확인한 뒤 배부하세요.
+- **한글 파일(`.hwpx`) 생성:** Node.js 20 이상 환경에서는 한국 공문서 엔진인 [**kordoc**](https://github.com/chrisryugj/kordoc)(교육부 공문서 서식 프리셋)을 자동으로 호출해 표·여백·쪽번호까지 갖춘 `.hwpx`를 만들고, 오프라인·무설치 환경에서는 내장 Python 생성기로 자동 전환합니다.
+- 완성된 `.hwpx` 파일은 배부 전 한글에서 `[확인 필요]` 표시와 서명란만 최종 확인해 쓰세요.
 
 ## 만들어지는 파일 9개
 
@@ -54,21 +55,25 @@ npx skills add actafoo/teacher-app-docs
 <details>
 <summary><strong>참고 · 터미널에서 직접 실행할 때 (고급 · 평소에는 AI가 자동으로 실행합니다)</strong></summary>
 
-Python 3.9 이상이면 외부 패키지·인터넷 연결 없이 동작합니다.
+Python 3.9 이상이면 외부 패키지 없이 동작하며, Node.js 20 이상이 있으면 `kordoc`으로 공문서 서식 `.hwpx`를 자동 생성합니다.
 
 ```sh
-# 예시 파일로 체험해 보기
+# 예시 파일로 체험해 보기 (기본 auto: kordoc 우선, 오프라인 시 내장 생성기)
 python3 scripts/generate_docs.py --profile examples/sample-profile.json --out 체험
 
-# 내 프로필로 9개 초안 생성
-python3 scripts/generate_docs.py --profile project-profile.json --out 서류초안
+# kordoc 엔진을 강제로 지정해 HWPX 생성
+python3 scripts/generate_docs.py --profile project-profile.json --out 서류초안 --hwpx-engine kordoc
+
+# 생성된 HWPX를 PNG로 렌더링해 쪽 나눔·표 시각 검수
+npx -y kordoc render 서류초안/학부모_개인정보_동의서.hwpx --format png -d 미리보기
 
 # 단위 테스트 실행
 python3 -m unittest discover -s tests
 ```
 
 - `examples/sample-profile.json`, `examples/minimal-profile.json`은 구조 참고용 가상 데이터입니다.
-- `assets/layout.zip`은 한글(`.hwpx`) 문단과 표 생성에 사용됩니다. `.hwpx`는 자동 검사로 ZIP·XML·표 구조를 검증했으나, 배부 전 한컴오피스 한글에서 표·서명란·쪽 나눔을 직접 확인하세요.
+- `examples/sample-output/`·`examples/minimal-output/`의 `.hwpx` 예시 파일은 `kordoc`(교육부 프리셋)으로 생성하고 `kordoc render` PNG 이미지로 표·쪽 나눔·서명란을 육안 검수했습니다.
+- `assets/layout.zip`은 `kordoc`을 쓸 수 없는 오프라인 환경의 내장 HWPX 폴백 생성에 사용됩니다.
 - 작성 기준 상세는 [references/legal-rules.md](references/legal-rules.md)에 정리되어 있습니다.
 
 </details>
