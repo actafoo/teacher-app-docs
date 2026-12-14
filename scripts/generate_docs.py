@@ -242,11 +242,18 @@ def generate(p, out, hwpx_engine='auto'):
               'account':'회원가입 및 로그인 방법은 ' + get('signup') + '입니다.'}.get(str(login), UNKNOWN)
     leave = ('별도 탈퇴 절차 없이 창을 닫아 참여를 끝냅니다.' if login in ('code','none')
              else get('withdrawal'))
+    app_type = str(p.get('app_type') or p.get('type') or 'webapp').strip().lower()
+    type_meta = {
+        'desktop': ('무료 교육용 설치형 프로그램', '프로그램 내 정보(설정) 화면과 배포 안내 페이지에서 약관을 확인할 수 있습니다.'),
+        'extension': ('무료 교육용 브라우저 확장 프로그램', '확장 프로그램 옵션 화면과 스토어 안내 페이지에서 약관을 확인할 수 있습니다.'),
+        'script': ('무료 교육용 자동화 도구(스크립트)', '도구 안내 화면과 배포 페이지에서 약관을 확인할 수 있습니다.'),
+    }
+    kind_label, terms_place = type_meta.get(app_type, ('무료 교육용 웹앱', '웹앱 하단에서 약관을 확인할 수 있습니다.'))
     terms = [f'# {app} 이용약관', intro]
     for n, (title, body) in enumerate([
-        ('목적', f'{school}에서 운영하는 무료 교육용 웹앱의 이용 조건을 정합니다.'),
+        ('목적', f'{school}에서 운영하는 {kind_label}의 이용 조건을 정합니다.'),
         ('정의', f'서비스는 {eul(app)}, 이용자는 수업에 참여하는 학생과 교사를 뜻합니다.'),
-        ('약관의 명시와 개정', '웹앱 하단에서 약관을 확인할 수 있습니다. ' + notice),
+        ('약관의 명시와 개정', terms_place + ' ' + notice),
         ('서비스의 제공', '수업 목적은 다음과 같습니다. ' + goal),
         ('서비스의 중단', '점검이나 장애로 이용이 어려우면 학교에서 중단 사유와 대체 활동을 안내합니다.'),
         ('회원가입' if login=='account' else '참여 방법', access),
@@ -437,7 +444,7 @@ def normalize(profile):
     """스타터 하네스의 중첩 필드를 문서용으로 정리한다."""
     p = dict(profile)
     for section, aliases in [
-        ('school', {'name':'school'}), ('app', {'name':'app_name'}),
+        ('school', {'name':'school'}), ('app', {'name':'app_name', 'type':'app_type'}),
         ('audience', {'users':'grades'}), ('school_review', {}),
         ('data', {'collected':'collected_items','storage_location':'storage',
                   'retention_period':'retention','deletion_method':'destruction'})]:

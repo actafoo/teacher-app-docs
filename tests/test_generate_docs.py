@@ -143,3 +143,15 @@ class Documents(unittest.TestCase):
         self.assertIn('제품/서비스 개요', docs[CHECK+'.hwpx'])
         self.assertIn('개인정보보호 기준 충족여부', docs[CHECK+'.hwpx'])
         self.assertIn('☑', docs[CHECK+'.hwpx'])
+
+    def test_app_types(self):
+        p = self.profile('minimal')
+        p['app']['type'] = 'desktop'
+        docs = self.render(p)
+        self.assertIn('무료 교육용 설치형 프로그램', docs['terms.md'])
+        self.assertIn('정보(설정) 화면', docs['terms.md'])
+        p2 = self.profile('minimal')
+        p2['app']['type'] = 'extension'
+        docs2 = self.render(p2)
+        self.assertIn('무료 교육용 브라우저 확장 프로그램', docs2['terms.md'])
+        self.assertIn('확장 프로그램 옵션 화면', docs2['terms.md'])
