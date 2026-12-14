@@ -80,6 +80,7 @@ class Documents(unittest.TestCase):
             for text in ['국외 이전','이전받는 자 연락처','거부 방법','거부 시 불이익','db@example.invalid','host@example.invalid']:
                 self.assertIn(text,docs[name])
         self.assertIn('제3조의3',docs[CHECK+'.hwpx'])
+        self.assertIn('제3조의4(국외이전)',docs[CHECK+'.hwpx'])
 
     def test_minimal(self):
         docs = self.render(self.profile('minimal'))

@@ -376,8 +376,8 @@ background:#f2f7f6;color:#294442;font: .93rem/1.65 system-ui,sans-serif;overflow
          'na' if p.get('third_parties') == [] else ('pass' if third else 'unknown'),
          f'개인정보 처리방침 {refs["제3자 제공"]} ({brief(summary(third, "제3자 제공 없음 명시"), 52)})'),
         ('5-3', '개인정보 위·수탁관계에 관한 정보가 기재되어 있는가? (필요시)',
-         'na' if p.get('processors') == [] else ('pass' if processors else 'unknown'),
-         f'개인정보 처리방침 {refs["개인정보 처리 위탁"]} ({brief(summary(processors, "처리위탁 없음 명시"), 56)})'),
+         'na' if (p.get('processors') == [] and not foreign) else ('pass' if (processors or foreign) else 'unknown'),
+         f'개인정보 처리방침 {refs["개인정보 처리 위탁"]}{"·"+refs["국외 이전"]+"(국외이전)" if foreign else ""} ({brief(summary(processors, "처리위탁 없음 명시"), 48)})'),
     ]
 
     edzip_repl = {
